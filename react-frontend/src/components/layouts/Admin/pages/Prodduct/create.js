@@ -1,0 +1,195 @@
+import React, { useEffect, useState } from 'react';
+import { ArrowLeftOutlined, PlusOutlined } from '@ant-design/icons';
+// import SelectTree from "../../Tree-option/index";
+
+import {
+    Button,
+    Flex,
+    Form,
+    Input,
+    InputNumber,
+    Radio,
+    TreeSelect,
+    Upload,
+} from 'antd';
+import TextEditor from './Editer';
+import { useSelector } from 'react-redux';
+import Error from '../../NotPermission/Error';
+import { AlertError, AlertSuccess } from '../../../Client/Alert.js/Alert-top-right';
+import { useNavigate } from 'react-router';
+const normFile = (e) => {
+    if (Array.isArray(e)) {
+        return e;
+    }
+    return e?.fileList;
+};
+const CreateProduct = () => {
+    const [category, setCategory] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [file, setFile] = useState(null);
+    const navigate = useNavigate();
+    // const dispatch = useDispatch();
+    const role = useSelector((state) => state.admin.roles || {});
+    // console.log('role', role)
+    try {
+        useEffect(() => {
+            const fetchApi = async () => {
+                await fetch("http://localhost:3001/admin/list-product/create")
+                    .then(res => res.json())
+                    .then(data => {
+                        setCategory(data.categories);
+                        setLoading(false);
+                    })
+            }
+            fetchApi()
+
+        }, []);
+    } catch (error) {
+        console.log(error)
+    }
+    const convertToTreeData = (categories) => {
+        return categories.map((category) => ({
+            title: category.title,
+            value: category._id,
+            children: category.children ? convertToTreeData(category.children) : [],
+        }));
+    };
+    const treeData = convertToTreeData(category);
+
+    const handleSubmit = async (values) => {
+        const formData = new FormData();
+        // Thêm ảnh vào FormData nếu có
+        if (file) {
+            formData.append("thumbnail", file);
+        }
+        // Thêm các trường khác vào FormData
+        for (let key in values) {
+            formData.append(key, values[key]);
+        }
+        try {
+            const res = await fetch("http://localhost:3001/admin/list-product/create", {
+                method: "POST",
+                body: formData,
+            });
+            const data = await res.json();
+            if (data.status === 'success') {
+                AlertSuccess(data.message);
+                navigate('/admin/products')
+            } else {
+                AlertError('Thêm sản phẩm không thành công.');
+            }
+            console.log(data);
+        } catch (error) {
+            console.error(error);
+        }
+    };
+    // console.log(role.permissions.includes("products-create"))
+
+    if (role.permissions.includes("products-create") === false) {
+        return (
+            <Error />
+        );
+    }
+    // console.log(category)
+    return (
+        <>
+            <section className="py-4 border-b border-gray-200 mb-6">
+                <div className="container mx-auto px-4">
+                    <div className="flex justify-between items-center">
+                        <h1 className="text-2xl font-bold">Thêm sản phẩm</h1>
+                        <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/admin/products')}>
+                            <span className="hidden sm:inline">Quay lại</span>
+                        </Button>
+                    </div>
+                </div>
+            </section>
+            <section className="px-4">
+                <div className="container mx-auto">
+                    <div className="bg-white p-6 rounded-lg shadow-md">
+                        <Form
+                            labelCol={{ span: 6 }}
+                            wrapperCol={{ span: 14 }}
+                            layout="horizontal"
+                            style={{ maxWidth: '100%' }}
+                            onFinish={handleSubmit}
+                            className="space-y-4"
+                        >
+                            <div className="form-left">
+                                <Form.Item label="Tên sản phẩm" name="title" rules={[{ required: true, message: "Vui lòng nhập tên sản phẩm" }]}>
+                                    <Input />
+                                </Form.Item>
+                                <Form.Item label="Danh mục"
+                                    rules={[{ required: true, message: "Vui lòng chọn danh mục" }]}
+                                    name="category">
+                                    <TreeSelect placeholder="Chọn danh mục" treeData={treeData} />
+                                </Form.Item>
+
+                                <Form.Item label="Sản phẩm nổi bật" name="featured" initialValue="0">
+                                    <Radio.Group>
+                                        <Radio value="1"> Nổi bật </Radio>
+                                        <Radio value="0"> Không </Radio>
+                                    </Radio.Group>
+                                </Form.Item>
+
+                                <Form.Item
+                                    label="Nội dung"
+                                    name="description"
+                                    rules={[{ required: true, message: "Vui lòng nhập nội dung!" }]}
+                                >
+                                    <TextEditor />
+                                </Form.Item>
+                                <Form.Item label="Giá sản phẩm" name="price" initialValue={0}
+                                >
+                                    <InputNumber style={{ width: '100%' }} min='0' />
+                                </Form.Item>
+                                <Form.Item label="% Giảm giá" name="discountPercentage"
+                                    initialValue={0}>
+                                    <InputNumber style={{ width: '100%' }} min='0' />
+                                </Form.Item>
+                                <Form.Item label="Số lượng" name="stock"
+                                    initialValue={0}>
+                                    <InputNumber style={{ width: '100%' }} min='0' />
+                                </Form.Item>
+                                <Form.Item label="Hình ảnh" name="thumbnail" valuePropName="fileList" getValueFromEvent={normFile}>
+                                    <Upload
+                                        name="thumbnail"
+                                        listType="picture-card"
+                                        beforeUpload={(file) => {
+                                            setFile(file);
+                                            return false;
+                                        }}
+                                        onRemove={() => setFile(null)}
+                                    >
+                                        <button type="button" className="border-none bg-transparent">
+                                            <PlusOutlined />
+                                            <div className="mt-2">Upload</div>
+                                        </button>
+                                    </Upload>
+                                </Form.Item>
+
+                                <Form.Item label="Trạng thái" name="status" initialValue="active">
+                                    <Radio.Group>
+                                        <Radio value="active"> Hoạt động </Radio>
+                                        <Radio value="inactive"> Không hoạt động </Radio>
+                                    </Radio.Group>
+                                </Form.Item>
+                                <Form.Item label="Vị trí" name="position"
+                                    initialValue="">
+                                    <InputNumber style={{ width: '100%' }} min='1' placeholder='Tự động điền' />
+                                </Form.Item>
+
+                            </div>
+                            <div className="flex justify-center">
+                                <Button htmlType="submit" type="primary" size="large">
+                                    Thêm sản phẩm mới
+                                </Button>
+                            </div>
+                        </Form>
+                    </div>
+                </div>
+            </section>
+        </>
+    )
+}
+
+export default CreateProduct

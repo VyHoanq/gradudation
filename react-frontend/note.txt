@@ -1,0 +1,3 @@
+D:\Setting\stripe_1.28.0_windows_x86_64\stripe.exe listen --forward-to localhost:3001/api/v1/client/payment/webhook
+
+D:\Setting\stripe_1.28.0_windows_x86_64\stripe.exe  trigger checkout.session.completed
